@@ -30,6 +30,7 @@ class MNVRZ_CTW_CPT_Manager {
 		$this->register_hooks = (bool) $register_hooks;
 
 		if ( $this->register_hooks ) {
+			add_action( 'init', array( $this, 'maybe_migrate_legacy_definitions' ), 4 );
 			add_action( 'init', array( $this, 'register_post_types' ), 5 );
 			add_action( 'init', array( $this, 'maybe_flush_rewrite_rules' ), 99 );
 		}
@@ -103,7 +104,7 @@ class MNVRZ_CTW_CPT_Manager {
 	}
 
 	/**
-	 * Returns the default custom post type definitions.
+	 * Returns the starter custom post type definitions.
 	 *
 	 * @return array<string, array<string, mixed>>
 	 */
@@ -111,8 +112,8 @@ class MNVRZ_CTW_CPT_Manager {
 		$supports = self::get_supported_features();
 
 		return array(
-			'mnvrz_project' => array(
-				'key'            => 'mnvrz_project',
+			'projects' => array(
+				'key'            => 'projects',
 				'singular_label' => __( 'Project', MNVRZ_CTW_TEXT_DOMAIN ),
 				'plural_label'   => __( 'Projects', MNVRZ_CTW_TEXT_DOMAIN ),
 				'slug'           => 'projects',
@@ -123,10 +124,10 @@ class MNVRZ_CTW_CPT_Manager {
 				'menu_icon'      => 'dashicons-portfolio',
 				'menu_position'  => 20,
 				'supports'       => $supports,
-				'is_default'     => 1,
+				'is_default'     => 0,
 			),
-			'mnvrz_service' => array(
-				'key'            => 'mnvrz_service',
+			'services' => array(
+				'key'            => 'services',
 				'singular_label' => __( 'Service', MNVRZ_CTW_TEXT_DOMAIN ),
 				'plural_label'   => __( 'Services', MNVRZ_CTW_TEXT_DOMAIN ),
 				'slug'           => 'services',
@@ -137,7 +138,7 @@ class MNVRZ_CTW_CPT_Manager {
 				'menu_icon'      => 'dashicons-admin-tools',
 				'menu_position'  => 21,
 				'supports'       => $supports,
-				'is_default'     => 1,
+				'is_default'     => 0,
 			),
 		);
 	}
@@ -173,16 +174,6 @@ class MNVRZ_CTW_CPT_Manager {
 	public static function get_cpt_definitions() {
 		$saved_definitions = get_option( MNVRZ_CTW_CPT_OPTION, array() );
 		$definitions       = is_array( $saved_definitions ) ? $saved_definitions : array();
-
-		if ( empty( $definitions ) ) {
-			$definitions = self::get_default_definitions();
-		}
-
-		foreach ( self::get_default_definitions() as $default_key => $default_definition ) {
-			if ( ! isset( $definitions[ $default_key ] ) || ! is_array( $definitions[ $default_key ] ) ) {
-				$definitions[ $default_key ] = $default_definition;
-			}
-		}
 
 		$normalized = array();
 
@@ -221,43 +212,34 @@ class MNVRZ_CTW_CPT_Manager {
 	}
 
 	/**
-	 * Sorts defaults first.
+	 * Sorts definitions alphabetically by key.
 	 *
 	 * @param string $left Left key.
 	 * @param string $right Right key.
 	 * @return int
 	 */
 	private static function sort_definitions( $left, $right ) {
-		$defaults         = self::get_default_definitions();
-		$left_is_default  = isset( $defaults[ $left ] );
-		$right_is_default = isset( $defaults[ $right ] );
-
-		if ( $left_is_default !== $right_is_default ) {
-			return $left_is_default ? -1 : 1;
-		}
-
 		return strcmp( $left, $right );
 	}
 
 	/**
-	 * Seeds default definitions into the options table.
+	 * Imports starter definitions into the options table.
 	 *
 	 * @param bool $force_reset Whether to overwrite current settings.
 	 * @return array<string, array<string, mixed>>
 	 */
 	public function seed_default_definitions( $force_reset = false ) {
 		$current = get_option( MNVRZ_CTW_CPT_OPTION, array() );
-
-		if ( ! $force_reset && is_array( $current ) && ! empty( $current ) ) {
-			return self::get_cpt_definitions();
-		}
-
-		$definitions = array();
+		$current = is_array( $current ) ? $current : array();
+		$definitions = $force_reset ? array() : $current;
 
 		foreach ( self::get_default_definitions() as $key => $definition ) {
-			$definitions[ $key ] = self::normalize_runtime_definition( $definition, $key );
+			if ( $force_reset || ! isset( $definitions[ $key ] ) || ! is_array( $definitions[ $key ] ) ) {
+				$definitions[ $key ] = self::normalize_runtime_definition( $definition, $key );
+			}
 		}
 
+		uksort( $definitions, array( __CLASS__, 'sort_definitions' ) );
 		update_option( MNVRZ_CTW_CPT_OPTION, $definitions );
 
 		return $definitions;
@@ -272,8 +254,7 @@ class MNVRZ_CTW_CPT_Manager {
 	 */
 	private static function normalize_runtime_definition( $definition, $key ) {
 		$defaults = self::get_definition_template( $key );
-		$base     = isset( self::get_default_definitions()[ $key ] ) ? self::get_default_definitions()[ $key ] : array();
-		$merged   = wp_parse_args( $definition, wp_parse_args( $base, $defaults ) );
+		$merged   = wp_parse_args( $definition, $defaults );
 
 		$merged['key']            = sanitize_key( $key );
 		$merged['singular_label'] = sanitize_text_field( $merged['singular_label'] );
@@ -285,7 +266,7 @@ class MNVRZ_CTW_CPT_Manager {
 		$merged['enabled']        = ! empty( $merged['enabled'] ) ? 1 : 0;
 		$merged['menu_icon']      = self::sanitize_dashicon_class( $merged['menu_icon'] );
 		$merged['menu_position']  = absint( $merged['menu_position'] );
-		$merged['is_default']     = ! empty( $merged['is_default'] ) ? 1 : 0;
+		$merged['is_default']     = 0;
 
 		$supports = isset( $merged['supports'] ) && is_array( $merged['supports'] ) ? $merged['supports'] : array();
 		$supports = self::sanitize_supports( $supports );
@@ -309,6 +290,45 @@ class MNVRZ_CTW_CPT_Manager {
 		}
 
 		return $merged;
+	}
+
+	/**
+	 * Migrates legacy starter keys to the simplified versions.
+	 *
+	 * @return void
+	 */
+	public function maybe_migrate_legacy_definitions() {
+		$definitions = get_option( MNVRZ_CTW_CPT_OPTION, array() );
+
+		if ( ! is_array( $definitions ) || empty( $definitions ) ) {
+			return;
+		}
+
+		$legacy_map = array(
+			'mnvrz_project' => 'projects',
+			'mnvrz_service' => 'services',
+		);
+		$updated    = false;
+
+		foreach ( $legacy_map as $legacy_key => $new_key ) {
+			if ( ! isset( $definitions[ $legacy_key ] ) || isset( $definitions[ $new_key ] ) || ! is_array( $definitions[ $legacy_key ] ) ) {
+				continue;
+			}
+
+			$definition        = $definitions[ $legacy_key ];
+			$definition['key'] = $new_key;
+			unset( $definitions[ $legacy_key ] );
+			$definitions[ $new_key ] = $definition;
+			$updated = true;
+		}
+
+		if ( ! $updated ) {
+			return;
+		}
+
+		uksort( $definitions, array( __CLASS__, 'sort_definitions' ) );
+		update_option( MNVRZ_CTW_CPT_OPTION, $definitions );
+		self::mark_rewrite_flush_required();
 	}
 
 	/**
@@ -417,7 +437,6 @@ class MNVRZ_CTW_CPT_Manager {
 	public function sanitize_cpt_definitions( $raw_definitions ) {
 		$raw_definitions = is_array( $raw_definitions ) ? $raw_definitions : array();
 		$existing        = self::get_cpt_definitions();
-		$defaults        = self::get_default_definitions();
 		$definitions     = array();
 		$messages        = array();
 		$field_errors    = array();
@@ -433,21 +452,14 @@ class MNVRZ_CTW_CPT_Manager {
 			$display_row = $this->build_display_definition( $raw_definition );
 			$display_rows[ $index ] = $display_row;
 			$existing_key = $display_row['existing_key'];
-			$is_default   = ! empty( $display_row['is_default'] ) || isset( $defaults[ $existing_key ] );
 			$post_type_key = '';
+			$key_result    = $this->sanitize_post_type_key( $display_row['key'], $existing_key );
 
-			if ( $is_default && isset( $defaults[ $existing_key ] ) ) {
-				$post_type_key              = $existing_key;
-				$display_rows[ $index ]['key'] = $post_type_key;
+			if ( is_wp_error( $key_result ) ) {
+				$field_errors[ $index ]['key'] = $key_result->get_error_message();
 			} else {
-				$key_result = $this->sanitize_post_type_key( $display_row['key'], $existing_key );
-
-				if ( is_wp_error( $key_result ) ) {
-					$field_errors[ $index ]['key'] = $key_result->get_error_message();
-				} else {
-					$post_type_key                 = $key_result;
-					$display_rows[ $index ]['key'] = $post_type_key;
-				}
+				$post_type_key                 = $key_result;
+				$display_rows[ $index ]['key'] = $post_type_key;
 			}
 
 			if ( ! empty( $post_type_key ) ) {
@@ -459,12 +471,8 @@ class MNVRZ_CTW_CPT_Manager {
 			}
 
 			if ( ! empty( $display_row['delete'] ) ) {
-				if ( $is_default ) {
-					$field_errors[ $index ]['delete'] = esc_html__( 'Default content types cannot be deleted. Disable them instead if you do not want to use them.', MNVRZ_CTW_TEXT_DOMAIN );
-				} else {
-					++$deleted_count;
-					continue;
-				}
+				++$deleted_count;
+				continue;
 			}
 
 			if ( '' === $display_row['singular_label'] ) {
@@ -520,19 +528,10 @@ class MNVRZ_CTW_CPT_Manager {
 				'menu_icon'      => $display_rows[ $index ]['menu_icon'],
 				'menu_position'  => absint( $display_rows[ $index ]['menu_position'] ),
 				'supports'       => $sanitized_supports,
-				'is_default'     => $is_default ? 1 : 0,
+				'is_default'     => 0,
 			);
 
 			$definitions[ $post_type_key ] = self::normalize_runtime_definition( $definition, $post_type_key );
-		}
-
-		foreach ( $defaults as $default_key => $default_definition ) {
-			if ( ! isset( $definitions[ $default_key ] ) && ! $this->has_row_for_key( $display_rows, $default_key ) ) {
-				$definitions[ $default_key ] = self::normalize_runtime_definition(
-					isset( $existing[ $default_key ] ) ? $existing[ $default_key ] : $default_definition,
-					$default_key
-				);
-			}
 		}
 
 		uksort( $definitions, array( __CLASS__, 'sort_definitions' ) );
@@ -564,7 +563,7 @@ class MNVRZ_CTW_CPT_Manager {
 
 			$form_rows[] = array(
 				'existing_key'   => isset( $current[ $key ] ) ? $key : '',
-				'is_default'     => isset( self::get_default_definitions()[ $key ] ) ? 1 : 0,
+				'is_default'     => 0,
 				'key'            => $key,
 				'singular_label' => isset( $definition['singular_label'] ) ? $definition['singular_label'] : '',
 				'plural_label'   => isset( $definition['plural_label'] ) ? $definition['plural_label'] : '',
@@ -667,10 +666,6 @@ class MNVRZ_CTW_CPT_Manager {
 				'mnvrz_ctw_invalid_key',
 				esc_html__( 'Use lowercase letters, numbers, and underscores only for the content type key.', MNVRZ_CTW_TEXT_DOMAIN )
 			);
-		}
-
-		if ( 0 !== strpos( $raw_key, 'mnvrz_' ) ) {
-			$raw_key = 'mnvrz_' . $raw_key;
 		}
 
 		if ( strlen( $raw_key ) > 20 ) {
@@ -830,7 +825,6 @@ class MNVRZ_CTW_CPT_Manager {
 	 * @return string
 	 */
 	private static function build_label_from_key( $key ) {
-		$key = str_replace( 'mnvrz_', '', $key );
 		$key = str_replace( '_', ' ', $key );
 
 		return ucwords( $key );

@@ -257,7 +257,7 @@ class MNVRZ_CTW_Admin {
 			);
 		}
 
-		$custom_definition_count = max( count( $definitions ) - count( MNVRZ_CTW_CPT_Manager::get_default_definitions() ), 0 );
+		$custom_definition_count = count( $definitions );
 
 		if ( $custom_definition_count > 20 ) {
 			$notices[] = array(
@@ -392,18 +392,13 @@ class MNVRZ_CTW_Admin {
 				'type'    => 'error',
 				'message' => esc_html__( 'The selected taxonomy could not be found.', MNVRZ_CTW_TEXT_DOMAIN ),
 			);
-		} elseif ( ! empty( $definitions[ $taxonomy_key ]['is_default'] ) ) {
-			$notices[] = array(
-				'type'    => 'error',
-				'message' => esc_html__( 'Default taxonomy definitions cannot be deleted. Disable them instead if you do not need them.', MNVRZ_CTW_TEXT_DOMAIN ),
-			);
 		} else {
 			unset( $definitions[ $taxonomy_key ] );
 			update_option( MNVRZ_CTW_TAXONOMY_OPTION, $definitions );
 			MNVRZ_CTW_CPT_Manager::mark_rewrite_flush_required();
 			$notices[] = array(
 				'type'    => 'success',
-				'message' => esc_html__( 'The custom taxonomy definition was deleted. Existing posts and media were not removed.', MNVRZ_CTW_TEXT_DOMAIN ),
+				'message' => esc_html__( 'The taxonomy definition was deleted. Existing posts and media were not removed.', MNVRZ_CTW_TEXT_DOMAIN ),
 			);
 		}
 
@@ -436,21 +431,41 @@ class MNVRZ_CTW_Admin {
 				);
 				break;
 
+			case 'import_starter_cpts':
+				$this->cpt_manager->seed_default_definitions();
+				MNVRZ_CTW_CPT_Manager::mark_rewrite_flush_required();
+				$notices[] = array(
+					'type'    => 'success',
+					'message' => esc_html__( 'Starter content types were imported. Projects and Services are now available to edit, disable, or delete.', MNVRZ_CTW_TEXT_DOMAIN ),
+				);
+				break;
+
+			case 'import_starter_taxonomies':
+				$this->cpt_manager->seed_default_definitions();
+				$this->taxonomy_manager->seed_default_definitions();
+				MNVRZ_CTW_CPT_Manager::mark_rewrite_flush_required();
+				$notices[] = array(
+					'type'    => 'success',
+					'message' => esc_html__( 'Starter taxonomies were imported, and the related Projects and Services content types were ensured so those taxonomies have somewhere to appear.', MNVRZ_CTW_TEXT_DOMAIN ),
+				);
+				break;
+
 			case 'reset_cpts':
 				$this->cpt_manager->seed_default_definitions( true );
 				MNVRZ_CTW_CPT_Manager::mark_rewrite_flush_required();
 				$notices[] = array(
 					'type'    => 'success',
-					'message' => esc_html__( 'Custom post type settings were reset to the default Projects and Services configuration.', MNVRZ_CTW_TEXT_DOMAIN ),
+					'message' => esc_html__( 'Content type settings were replaced with the starter Projects and Services configuration.', MNVRZ_CTW_TEXT_DOMAIN ),
 				);
 				break;
 
 			case 'reset_taxonomies':
+				$this->cpt_manager->seed_default_definitions();
 				$this->taxonomy_manager->seed_default_definitions( true );
 				MNVRZ_CTW_CPT_Manager::mark_rewrite_flush_required();
 				$notices[] = array(
 					'type'    => 'success',
-					'message' => esc_html__( 'Taxonomy settings were reset to the default Project and Service taxonomies.', MNVRZ_CTW_TEXT_DOMAIN ),
+					'message' => esc_html__( 'Taxonomy settings were replaced with the starter Project and Service taxonomies, and the related Projects and Services content types were ensured.', MNVRZ_CTW_TEXT_DOMAIN ),
 				);
 				break;
 
@@ -662,7 +677,7 @@ class MNVRZ_CTW_Admin {
 		?>
 		<div class="wrap mnvrz-ctw-admin-wrap mnvrz-ctw-admin">
 			<h1><?php esc_html_e( 'MNVRZ Content Types & WhatsApp Settings', MNVRZ_CTW_TEXT_DOMAIN ); ?></h1>
-			<p><?php esc_html_e( 'Create content types and taxonomies in plain language, keep Elementor compatibility turned on, and style your WhatsApp button without touching code.', MNVRZ_CTW_TEXT_DOMAIN ); ?></p>
+			<p><?php esc_html_e( 'Create content types and taxonomies in plain language, keep Elementor compatibility turned on, and style your WhatsApp button without touching code. Starter content types are optional and can be imported only when you want them.', MNVRZ_CTW_TEXT_DOMAIN ); ?></p>
 
 			<?php $this->render_tabs( $current_tab ); ?>
 			<?php settings_errors(); ?>
@@ -742,6 +757,10 @@ class MNVRZ_CTW_Admin {
 					<?php endforeach; ?>
 				</div>
 
+				<?php if ( empty( $definitions ) ) : ?>
+					<p><?php esc_html_e( 'No content types have been added yet. Create one here or import the starter Projects and Services set from Settings / Tools.', MNVRZ_CTW_TEXT_DOMAIN ); ?></p>
+				<?php endif; ?>
+
 				<p>
 					<button type="button" class="button button-secondary" data-mnvrz-ctw-add-cpt><?php esc_html_e( 'Add Custom Post Type', MNVRZ_CTW_TEXT_DOMAIN ); ?></button>
 				</p>
@@ -771,28 +790,27 @@ class MNVRZ_CTW_Admin {
 	 * @return void
 	 */
 	private function render_cpt_card( $definition, $index, $errors = array(), $is_template = false ) {
-		$is_default         = ! empty( $definition['is_default'] );
-		$is_existing_custom = ! $is_default && ! empty( $definition['key'] ) && ! $is_template;
+		$is_existing_custom = ! empty( $definition['key'] ) && ! $is_template;
 		$title              = ! empty( $definition['plural_label'] ) ? $definition['plural_label'] : esc_html__( 'New Custom Post Type', MNVRZ_CTW_TEXT_DOMAIN );
 		?>
 		<div class="mnvrz-ctw-card">
 			<div class="mnvrz-ctw-card__header">
 				<div>
 					<h3><?php echo esc_html( $title ); ?></h3>
-					<p><?php echo esc_html( $is_default ? __( 'Default plugin content type', MNVRZ_CTW_TEXT_DOMAIN ) : __( 'Custom content type', MNVRZ_CTW_TEXT_DOMAIN ) ); ?></p>
+					<p><?php echo esc_html( $is_existing_custom ? __( 'Saved content type', MNVRZ_CTW_TEXT_DOMAIN ) : __( 'Custom content type', MNVRZ_CTW_TEXT_DOMAIN ) ); ?></p>
 				</div>
 				<div class="mnvrz-ctw-card__status">
 					<span class="mnvrz-ctw-badge <?php echo ! empty( $definition['enabled'] ) ? 'is-active' : 'is-muted'; ?>">
 						<?php echo ! empty( $definition['enabled'] ) ? esc_html__( 'Enabled', MNVRZ_CTW_TEXT_DOMAIN ) : esc_html__( 'Disabled', MNVRZ_CTW_TEXT_DOMAIN ); ?>
 					</span>
-					<?php if ( ! $is_default && ! $is_existing_custom ) : ?>
+					<?php if ( ! $is_existing_custom ) : ?>
 						<button type="button" class="button-link-delete" data-mnvrz-ctw-remove-card><?php esc_html_e( 'Remove', MNVRZ_CTW_TEXT_DOMAIN ); ?></button>
 					<?php endif; ?>
 				</div>
 			</div>
 
 			<input type="hidden" name="definitions[<?php echo esc_attr( $index ); ?>][existing_key]" value="<?php echo esc_attr( isset( $definition['existing_key'] ) ? $definition['existing_key'] : $definition['key'] ); ?>" />
-			<input type="hidden" name="definitions[<?php echo esc_attr( $index ); ?>][is_default]" value="<?php echo esc_attr( $is_default ? '1' : '0' ); ?>" />
+			<input type="hidden" name="definitions[<?php echo esc_attr( $index ); ?>][is_default]" value="0" />
 
 			<div class="mnvrz-ctw-grid">
 				<?php $this->render_cpt_text_field( $index, 'singular_label', $definition, $errors, esc_html__( 'Singular name', MNVRZ_CTW_TEXT_DOMAIN ), esc_html__( 'Example: Project, Service, Testimonial.', MNVRZ_CTW_TEXT_DOMAIN ) ); ?>
@@ -823,14 +841,12 @@ class MNVRZ_CTW_Admin {
 
 			<div class="mnvrz-ctw-advanced" data-mnvrz-ctw-advanced>
 				<div class="mnvrz-ctw-grid">
-					<?php $this->render_cpt_text_field( $index, 'key', $definition, $errors, esc_html__( 'Post type key', MNVRZ_CTW_TEXT_DOMAIN ), esc_html__( 'Used internally by WordPress. New keys are automatically prefixed with mnvrz_.', MNVRZ_CTW_TEXT_DOMAIN ), $is_default || $is_existing_custom ); ?>
+					<?php $this->render_cpt_text_field( $index, 'key', $definition, $errors, esc_html__( 'Post type key', MNVRZ_CTW_TEXT_DOMAIN ), esc_html__( 'Used internally by WordPress. Use lowercase letters, numbers, and underscores only.', MNVRZ_CTW_TEXT_DOMAIN ), $is_existing_custom ); ?>
 					<?php $this->render_cpt_number_field( $index, 'menu_position', $definition, esc_html__( 'Menu position', MNVRZ_CTW_TEXT_DOMAIN ), esc_html__( 'Optional. Lower numbers appear higher in the admin menu.', MNVRZ_CTW_TEXT_DOMAIN ) ); ?>
 				</div>
 				<div class="mnvrz-ctw-check-grid">
 					<?php $this->render_cpt_checkbox( $index, 'public', $definition, esc_html__( 'Public visibility', MNVRZ_CTW_TEXT_DOMAIN ), esc_html__( 'Disable this only when the content type should stay inside wp-admin.', MNVRZ_CTW_TEXT_DOMAIN ) ); ?>
-					<?php if ( ! $is_default ) : ?>
-						<?php $this->render_cpt_checkbox( $index, 'delete', $definition, esc_html__( 'Delete this custom definition', MNVRZ_CTW_TEXT_DOMAIN ), esc_html__( 'This removes only the plugin setting. It does not delete posts.', MNVRZ_CTW_TEXT_DOMAIN ) ); ?>
-					<?php endif; ?>
+					<?php $this->render_cpt_checkbox( $index, 'delete', $definition, esc_html__( 'Delete this definition', MNVRZ_CTW_TEXT_DOMAIN ), esc_html__( 'This removes only the plugin setting. It does not delete posts.', MNVRZ_CTW_TEXT_DOMAIN ) ); ?>
 				</div>
 			</div>
 		</div>
@@ -863,6 +879,10 @@ class MNVRZ_CTW_Admin {
 			</div>
 
 			<?php $this->render_taxonomy_table( $definitions ); ?>
+
+			<?php if ( empty( $definitions ) ) : ?>
+				<p><?php esc_html_e( 'No taxonomies have been added yet. Create one here or import the starter taxonomies from Settings / Tools.', MNVRZ_CTW_TEXT_DOMAIN ); ?></p>
+			<?php endif; ?>
 
 			<?php if ( 'new' === $editor_mode || 'edit' === $editor_mode || ! empty( $form_state ) ) : ?>
 				<?php $this->render_taxonomy_editor( $definitions, $editor_mode, $editing_key, $form_state ); ?>
@@ -899,8 +919,8 @@ class MNVRZ_CTW_Admin {
 							<strong><?php echo esc_html( $definition['plural_label'] ); ?></strong>
 							<div class="mnvrz-ctw-table-meta">
 								<code><?php echo esc_html( $taxonomy_key ); ?></code>
-								<span class="mnvrz-ctw-badge <?php echo ! empty( $definition['is_default'] ) ? 'is-default' : 'is-muted'; ?>">
-									<?php echo ! empty( $definition['is_default'] ) ? esc_html__( 'Default', MNVRZ_CTW_TEXT_DOMAIN ) : esc_html__( 'Custom', MNVRZ_CTW_TEXT_DOMAIN ); ?>
+								<span class="mnvrz-ctw-badge is-muted">
+									<?php echo esc_html__( 'Saved', MNVRZ_CTW_TEXT_DOMAIN ); ?>
 								</span>
 							</div>
 						</td>
@@ -931,14 +951,12 @@ class MNVRZ_CTW_Admin {
 									<button type="submit" class="button button-small"><?php echo ! empty( $definition['enabled'] ) ? esc_html__( 'Disable', MNVRZ_CTW_TEXT_DOMAIN ) : esc_html__( 'Enable', MNVRZ_CTW_TEXT_DOMAIN ); ?></button>
 								</form>
 
-								<?php if ( empty( $definition['is_default'] ) ) : ?>
-									<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-										<input type="hidden" name="action" value="mnvrz_ctw_delete_taxonomy" />
-										<input type="hidden" name="taxonomy_key" value="<?php echo esc_attr( $taxonomy_key ); ?>" />
-										<?php wp_nonce_field( 'mnvrz_ctw_delete_taxonomy_' . $taxonomy_key, 'mnvrz_ctw_nonce' ); ?>
-										<button type="submit" class="button button-small" data-mnvrz-ctw-confirm="<?php echo esc_attr__( 'Delete this custom taxonomy definition? Posts and media stay untouched, but the taxonomy settings will be removed.', MNVRZ_CTW_TEXT_DOMAIN ); ?>"><?php esc_html_e( 'Delete', MNVRZ_CTW_TEXT_DOMAIN ); ?></button>
-									</form>
-								<?php endif; ?>
+								<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+									<input type="hidden" name="action" value="mnvrz_ctw_delete_taxonomy" />
+									<input type="hidden" name="taxonomy_key" value="<?php echo esc_attr( $taxonomy_key ); ?>" />
+									<?php wp_nonce_field( 'mnvrz_ctw_delete_taxonomy_' . $taxonomy_key, 'mnvrz_ctw_nonce' ); ?>
+									<button type="submit" class="button button-small" data-mnvrz-ctw-confirm="<?php echo esc_attr__( 'Delete this taxonomy definition? Posts and media stay untouched, but the taxonomy settings will be removed.', MNVRZ_CTW_TEXT_DOMAIN ); ?>"><?php esc_html_e( 'Delete', MNVRZ_CTW_TEXT_DOMAIN ); ?></button>
+								</form>
 							</div>
 						</td>
 					</tr>
@@ -969,8 +987,7 @@ class MNVRZ_CTW_Admin {
 			$definition = MNVRZ_CTW_Taxonomy_Manager::get_definition_template();
 		}
 
-		$is_default         = ! empty( $definition['is_default'] );
-		$is_existing_custom = ! $is_default && ! empty( $definition['existing_key'] );
+		$is_existing_custom = ! empty( $definition['existing_key'] );
 		$post_type_choices  = MNVRZ_CTW_CPT_Manager::get_managed_post_type_choices();
 		?>
 		<div class="mnvrz-ctw-editor">
@@ -1000,10 +1017,10 @@ class MNVRZ_CTW_Admin {
 				<input type="hidden" name="action" value="mnvrz_ctw_save_taxonomy" />
 				<?php wp_nonce_field( 'mnvrz_ctw_save_taxonomy', 'mnvrz_ctw_taxonomy_nonce' ); ?>
 				<input type="hidden" name="taxonomy_definition[existing_key]" value="<?php echo esc_attr( isset( $definition['existing_key'] ) ? $definition['existing_key'] : $definition['key'] ); ?>" />
-				<input type="hidden" name="taxonomy_definition[is_default]" value="<?php echo esc_attr( $is_default ? '1' : '0' ); ?>" />
+				<input type="hidden" name="taxonomy_definition[is_default]" value="0" />
 
 				<div class="mnvrz-ctw-grid">
-					<?php $this->render_taxonomy_text_field( 'key', $definition, $field_errors, esc_html__( 'Taxonomy key', MNVRZ_CTW_TEXT_DOMAIN ), esc_html__( 'Used internally by WordPress. New keys are automatically prefixed with mnvrz_.', MNVRZ_CTW_TEXT_DOMAIN ), $is_default || $is_existing_custom ); ?>
+					<?php $this->render_taxonomy_text_field( 'key', $definition, $field_errors, esc_html__( 'Taxonomy key', MNVRZ_CTW_TEXT_DOMAIN ), esc_html__( 'Used internally by WordPress. Use lowercase letters, numbers, and underscores only.', MNVRZ_CTW_TEXT_DOMAIN ), $is_existing_custom ); ?>
 					<?php $this->render_taxonomy_text_field( 'singular_label', $definition, $field_errors, esc_html__( 'Single name', MNVRZ_CTW_TEXT_DOMAIN ), esc_html__( 'Example: Project Category, Location, Industry.', MNVRZ_CTW_TEXT_DOMAIN ) ); ?>
 					<?php $this->render_taxonomy_text_field( 'plural_label', $definition, $field_errors, esc_html__( 'Name shown in the admin menu', MNVRZ_CTW_TEXT_DOMAIN ), esc_html__( 'Example: Project Categories, Locations, Industries.', MNVRZ_CTW_TEXT_DOMAIN ) ); ?>
 					<?php $this->render_taxonomy_text_field( 'slug', $definition, $field_errors, esc_html__( 'URL slug', MNVRZ_CTW_TEXT_DOMAIN ), esc_html__( 'This becomes part of the URL. Use short lowercase words, like project-category.', MNVRZ_CTW_TEXT_DOMAIN ) ); ?>
@@ -1237,12 +1254,12 @@ class MNVRZ_CTW_Admin {
 		?>
 		<div class="mnvrz-ctw-panel">
 			<h2><?php esc_html_e( 'Settings / Tools', MNVRZ_CTW_TEXT_DOMAIN ); ?></h2>
-			<p><?php esc_html_e( 'Use these tools to refresh permalinks, restore defaults, or safely move plugin settings between sites.', MNVRZ_CTW_TEXT_DOMAIN ); ?></p>
+			<p><?php esc_html_e( 'Use these tools to refresh permalinks, import the optional starter setup, or safely move plugin settings between sites.', MNVRZ_CTW_TEXT_DOMAIN ); ?></p>
 
 			<div class="mnvrz-ctw-tools">
 				<?php $this->render_tool_form( 'flush_rewrite_rules', esc_html__( 'Flush Rewrite Rules', MNVRZ_CTW_TEXT_DOMAIN ), esc_html__( 'Refresh permalink rules after content type or taxonomy URL changes.', MNVRZ_CTW_TEXT_DOMAIN ), esc_html__( 'Flush Rewrite Rules', MNVRZ_CTW_TEXT_DOMAIN ) ); ?>
-				<?php $this->render_tool_form( 'reset_cpts', esc_html__( 'Reset Content Types', MNVRZ_CTW_TEXT_DOMAIN ), esc_html__( 'Restore the default Projects and Services configuration. Existing posts stay intact.', MNVRZ_CTW_TEXT_DOMAIN ), esc_html__( 'Reset CPT Settings', MNVRZ_CTW_TEXT_DOMAIN ), esc_html__( 'Reset the content type settings to the plugin defaults?', MNVRZ_CTW_TEXT_DOMAIN ) ); ?>
-				<?php $this->render_tool_form( 'reset_taxonomies', esc_html__( 'Reset Taxonomies', MNVRZ_CTW_TEXT_DOMAIN ), esc_html__( 'Restore the default Project and Service taxonomies. Existing posts and terms stay intact.', MNVRZ_CTW_TEXT_DOMAIN ), esc_html__( 'Reset Taxonomy Settings', MNVRZ_CTW_TEXT_DOMAIN ), esc_html__( 'Reset the taxonomy settings to the plugin defaults?', MNVRZ_CTW_TEXT_DOMAIN ) ); ?>
+				<?php $this->render_tool_form( 'import_starter_cpts', esc_html__( 'Import Starter Content Types', MNVRZ_CTW_TEXT_DOMAIN ), esc_html__( 'Add the optional Projects and Services starter content types without removing your other saved definitions.', MNVRZ_CTW_TEXT_DOMAIN ), esc_html__( 'Import Starter Content Types', MNVRZ_CTW_TEXT_DOMAIN ), esc_html__( 'Import the starter Projects and Services content types?', MNVRZ_CTW_TEXT_DOMAIN ) ); ?>
+				<?php $this->render_tool_form( 'import_starter_taxonomies', esc_html__( 'Import Starter Taxonomies', MNVRZ_CTW_TEXT_DOMAIN ), esc_html__( 'Add the optional Project and Service starter taxonomies without removing your other saved definitions.', MNVRZ_CTW_TEXT_DOMAIN ), esc_html__( 'Import Starter Taxonomies', MNVRZ_CTW_TEXT_DOMAIN ), esc_html__( 'Import the starter Project and Service taxonomies?', MNVRZ_CTW_TEXT_DOMAIN ) ); ?>
 				<?php $this->render_tool_form( 'reset_whatsapp', esc_html__( 'Reset WhatsApp Button', MNVRZ_CTW_TEXT_DOMAIN ), esc_html__( 'Restore the default WhatsApp design and visibility settings.', MNVRZ_CTW_TEXT_DOMAIN ), esc_html__( 'Reset WhatsApp Settings', MNVRZ_CTW_TEXT_DOMAIN ), esc_html__( 'Reset the WhatsApp settings to the plugin defaults?', MNVRZ_CTW_TEXT_DOMAIN ) ); ?>
 			</div>
 

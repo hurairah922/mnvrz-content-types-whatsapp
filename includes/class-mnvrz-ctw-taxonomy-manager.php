@@ -30,24 +30,25 @@ class MNVRZ_CTW_Taxonomy_Manager {
 		$this->register_hooks = (bool) $register_hooks;
 
 		if ( $this->register_hooks ) {
+			add_action( 'init', array( $this, 'maybe_migrate_legacy_definitions' ), 4 );
 			add_action( 'init', array( $this, 'register_taxonomies' ), 6 );
 		}
 	}
 
 	/**
-	 * Returns the default taxonomy definitions.
+	 * Returns the starter taxonomy definitions.
 	 *
 	 * @return array<string, array<string, mixed>>
 	 */
 	public static function get_default_definitions() {
 		return array(
-			'mnvrz_project_category' => array(
-				'key'               => 'mnvrz_project_category',
+			'project_category' => array(
+				'key'               => 'project_category',
 				'singular_label'    => __( 'Project Category', MNVRZ_CTW_TEXT_DOMAIN ),
 				'plural_label'      => __( 'Project Categories', MNVRZ_CTW_TEXT_DOMAIN ),
 				'slug'              => 'project-category',
 				'description'       => '',
-				'object_types'      => array( 'mnvrz_project' ),
+				'object_types'      => array( 'projects' ),
 				'hierarchical'      => 1,
 				'public'            => 1,
 				'show_ui'           => 1,
@@ -57,15 +58,15 @@ class MNVRZ_CTW_Taxonomy_Manager {
 				'rewrite'           => 1,
 				'sort'              => 0,
 				'enabled'           => 1,
-				'is_default'        => 1,
+				'is_default'        => 0,
 			),
-			'mnvrz_project_tag'      => array(
-				'key'               => 'mnvrz_project_tag',
+			'project_tag'      => array(
+				'key'               => 'project_tag',
 				'singular_label'    => __( 'Project Tag', MNVRZ_CTW_TEXT_DOMAIN ),
 				'plural_label'      => __( 'Project Tags', MNVRZ_CTW_TEXT_DOMAIN ),
 				'slug'              => 'project-tag',
 				'description'       => '',
-				'object_types'      => array( 'mnvrz_project' ),
+				'object_types'      => array( 'projects' ),
 				'hierarchical'      => 0,
 				'public'            => 1,
 				'show_ui'           => 1,
@@ -75,15 +76,15 @@ class MNVRZ_CTW_Taxonomy_Manager {
 				'rewrite'           => 1,
 				'sort'              => 0,
 				'enabled'           => 1,
-				'is_default'        => 1,
+				'is_default'        => 0,
 			),
-			'mnvrz_service_category' => array(
-				'key'               => 'mnvrz_service_category',
+			'service_category' => array(
+				'key'               => 'service_category',
 				'singular_label'    => __( 'Service Category', MNVRZ_CTW_TEXT_DOMAIN ),
 				'plural_label'      => __( 'Service Categories', MNVRZ_CTW_TEXT_DOMAIN ),
 				'slug'              => 'service-category',
 				'description'       => '',
-				'object_types'      => array( 'mnvrz_service' ),
+				'object_types'      => array( 'services' ),
 				'hierarchical'      => 1,
 				'public'            => 1,
 				'show_ui'           => 1,
@@ -93,15 +94,15 @@ class MNVRZ_CTW_Taxonomy_Manager {
 				'rewrite'           => 1,
 				'sort'              => 0,
 				'enabled'           => 1,
-				'is_default'        => 1,
+				'is_default'        => 0,
 			),
-			'mnvrz_service_tag'      => array(
-				'key'               => 'mnvrz_service_tag',
+			'service_tag'      => array(
+				'key'               => 'service_tag',
 				'singular_label'    => __( 'Service Tag', MNVRZ_CTW_TEXT_DOMAIN ),
 				'plural_label'      => __( 'Service Tags', MNVRZ_CTW_TEXT_DOMAIN ),
 				'slug'              => 'service-tag',
 				'description'       => '',
-				'object_types'      => array( 'mnvrz_service' ),
+				'object_types'      => array( 'services' ),
 				'hierarchical'      => 0,
 				'public'            => 1,
 				'show_ui'           => 1,
@@ -111,7 +112,7 @@ class MNVRZ_CTW_Taxonomy_Manager {
 				'rewrite'           => 1,
 				'sort'              => 0,
 				'enabled'           => 1,
-				'is_default'        => 1,
+				'is_default'        => 0,
 			),
 		);
 	}
@@ -152,16 +153,6 @@ class MNVRZ_CTW_Taxonomy_Manager {
 		$saved_definitions = get_option( MNVRZ_CTW_TAXONOMY_OPTION, array() );
 		$definitions       = is_array( $saved_definitions ) ? $saved_definitions : array();
 
-		if ( empty( $definitions ) ) {
-			$definitions = self::get_default_definitions();
-		}
-
-		foreach ( self::get_default_definitions() as $default_key => $default_definition ) {
-			if ( ! isset( $definitions[ $default_key ] ) || ! is_array( $definitions[ $default_key ] ) ) {
-				$definitions[ $default_key ] = $default_definition;
-			}
-		}
-
 		$normalized = array();
 
 		foreach ( $definitions as $key => $definition ) {
@@ -185,38 +176,29 @@ class MNVRZ_CTW_Taxonomy_Manager {
 	 */
 	public function seed_default_definitions( $force_reset = false ) {
 		$current = get_option( MNVRZ_CTW_TAXONOMY_OPTION, array() );
-
-		if ( ! $force_reset && is_array( $current ) && ! empty( $current ) ) {
-			return self::get_taxonomy_definitions();
-		}
-
-		$definitions = array();
+		$current = is_array( $current ) ? $current : array();
+		$definitions = $force_reset ? array() : $current;
 
 		foreach ( self::get_default_definitions() as $key => $definition ) {
-			$definitions[ $key ] = self::normalize_runtime_definition( $definition, $key );
+			if ( $force_reset || ! isset( $definitions[ $key ] ) || ! is_array( $definitions[ $key ] ) ) {
+				$definitions[ $key ] = self::normalize_runtime_definition( $definition, $key );
+			}
 		}
 
+		uksort( $definitions, array( __CLASS__, 'sort_definitions' ) );
 		update_option( MNVRZ_CTW_TAXONOMY_OPTION, $definitions );
 
 		return $definitions;
 	}
 
 	/**
-	 * Sorts defaults before custom taxonomies.
+	 * Sorts taxonomy definitions alphabetically by key.
 	 *
 	 * @param string $left Left key.
 	 * @param string $right Right key.
 	 * @return int
 	 */
 	private static function sort_definitions( $left, $right ) {
-		$defaults         = self::get_default_definitions();
-		$left_is_default  = isset( $defaults[ $left ] );
-		$right_is_default = isset( $defaults[ $right ] );
-
-		if ( $left_is_default !== $right_is_default ) {
-			return $left_is_default ? -1 : 1;
-		}
-
 		return strcmp( $left, $right );
 	}
 
@@ -229,8 +211,7 @@ class MNVRZ_CTW_Taxonomy_Manager {
 	 */
 	private static function normalize_runtime_definition( $definition, $key ) {
 		$defaults = self::get_definition_template( $key );
-		$base     = isset( self::get_default_definitions()[ $key ] ) ? self::get_default_definitions()[ $key ] : array();
-		$merged   = wp_parse_args( $definition, wp_parse_args( $base, $defaults ) );
+		$merged   = wp_parse_args( $definition, $defaults );
 
 		$merged['key']               = sanitize_key( $key );
 		$merged['singular_label']    = sanitize_text_field( $merged['singular_label'] );
@@ -246,7 +227,7 @@ class MNVRZ_CTW_Taxonomy_Manager {
 		$merged['rewrite']           = ! empty( $merged['rewrite'] ) ? 1 : 0;
 		$merged['sort']              = ! empty( $merged['sort'] ) ? 1 : 0;
 		$merged['enabled']           = ! empty( $merged['enabled'] ) ? 1 : 0;
-		$merged['is_default']        = ! empty( $merged['is_default'] ) ? 1 : 0;
+		$merged['is_default']        = 0;
 
 		$object_types = isset( $merged['object_types'] ) && is_array( $merged['object_types'] ) ? $merged['object_types'] : array();
 		$allowed      = MNVRZ_CTW_CPT_Manager::get_managed_post_type_choices();
@@ -279,6 +260,65 @@ class MNVRZ_CTW_Taxonomy_Manager {
 		}
 
 		return $merged;
+	}
+
+	/**
+	 * Migrates legacy starter taxonomy keys and assignments.
+	 *
+	 * @return void
+	 */
+	public function maybe_migrate_legacy_definitions() {
+		$definitions = get_option( MNVRZ_CTW_TAXONOMY_OPTION, array() );
+
+		if ( ! is_array( $definitions ) || empty( $definitions ) ) {
+			return;
+		}
+
+		$legacy_map = array(
+			'mnvrz_project_category' => 'project_category',
+			'mnvrz_project_tag'      => 'project_tag',
+			'mnvrz_service_category' => 'service_category',
+			'mnvrz_service_tag'      => 'service_tag',
+		);
+		$object_type_map = array(
+			'mnvrz_project' => 'projects',
+			'mnvrz_service' => 'services',
+		);
+		$updated = false;
+
+		foreach ( $legacy_map as $legacy_key => $new_key ) {
+			if ( ! isset( $definitions[ $legacy_key ] ) || isset( $definitions[ $new_key ] ) || ! is_array( $definitions[ $legacy_key ] ) ) {
+				continue;
+			}
+
+			$definition = $definitions[ $legacy_key ];
+
+			if ( isset( $definition['object_types'] ) && is_array( $definition['object_types'] ) ) {
+				$definition['object_types'] = array_values(
+					array_map(
+						static function( $object_type ) use ( $object_type_map ) {
+							$object_type = sanitize_key( $object_type );
+
+							return isset( $object_type_map[ $object_type ] ) ? $object_type_map[ $object_type ] : $object_type;
+						},
+						$definition['object_types']
+					)
+				);
+			}
+
+			$definition['key'] = $new_key;
+			unset( $definitions[ $legacy_key ] );
+			$definitions[ $new_key ] = $definition;
+			$updated = true;
+		}
+
+		if ( ! $updated ) {
+			return;
+		}
+
+		uksort( $definitions, array( __CLASS__, 'sort_definitions' ) );
+		update_option( MNVRZ_CTW_TAXONOMY_OPTION, $definitions );
+		MNVRZ_CTW_CPT_Manager::mark_rewrite_flush_required();
 	}
 
 	/**
@@ -359,7 +399,6 @@ class MNVRZ_CTW_Taxonomy_Manager {
 	public function sanitize_taxonomy_definition( $raw_definition, $existing_definitions ) {
 		$raw_definition      = is_array( $raw_definition ) ? $raw_definition : array();
 		$existing_definitions = is_array( $existing_definitions ) ? $existing_definitions : self::get_taxonomy_definitions();
-		$defaults            = self::get_default_definitions();
 		$field_errors        = array();
 		$messages            = array();
 
@@ -384,20 +423,14 @@ class MNVRZ_CTW_Taxonomy_Manager {
 		);
 
 		$existing_key = $display_definition['existing_key'];
-		$is_default   = ! empty( $display_definition['is_default'] ) || isset( $defaults[ $existing_key ] );
 		$taxonomy_key = '';
+		$key_result   = $this->sanitize_taxonomy_key( $display_definition['key'], $existing_key );
 
-		if ( $is_default && isset( $defaults[ $existing_key ] ) ) {
-			$taxonomy_key = $existing_key;
+		if ( is_wp_error( $key_result ) ) {
+			$field_errors['key'] = $key_result->get_error_message();
 		} else {
-			$key_result = $this->sanitize_taxonomy_key( $display_definition['key'], $existing_key );
-
-			if ( is_wp_error( $key_result ) ) {
-				$field_errors['key'] = $key_result->get_error_message();
-			} else {
-				$taxonomy_key             = $key_result;
-				$display_definition['key'] = $taxonomy_key;
-			}
+			$taxonomy_key              = $key_result;
+			$display_definition['key'] = $taxonomy_key;
 		}
 
 		if ( '' === $display_definition['singular_label'] ) {
@@ -424,7 +457,7 @@ class MNVRZ_CTW_Taxonomy_Manager {
 			$display_definition['slug'],
 			$taxonomy_key,
 			$existing_definitions,
-			$is_default ? $existing_key : ''
+			$existing_key
 		);
 
 		if ( is_wp_error( $slug_result ) ) {
@@ -473,7 +506,7 @@ class MNVRZ_CTW_Taxonomy_Manager {
 			'rewrite'           => ! empty( $display_definition['rewrite'] ) ? 1 : 0,
 			'sort'              => ! empty( $display_definition['sort'] ) ? 1 : 0,
 			'enabled'           => ! empty( $display_definition['enabled'] ) ? 1 : 0,
-			'is_default'        => $is_default ? 1 : 0,
+			'is_default'        => 0,
 		);
 
 		return array(
@@ -504,7 +537,7 @@ class MNVRZ_CTW_Taxonomy_Manager {
 
 			$definition['key']          = $taxonomy_key;
 			$definition['existing_key'] = isset( $current[ $taxonomy_key ] ) ? $taxonomy_key : '';
-			$definition['is_default']   = isset( self::get_default_definitions()[ $taxonomy_key ] ) ? 1 : 0;
+			$definition['is_default']   = 0;
 
 			$result = $this->sanitize_taxonomy_definition( $definition, $definitions );
 
@@ -539,12 +572,6 @@ class MNVRZ_CTW_Taxonomy_Manager {
 			$messages                           = array_merge( $messages, $result['messages'] );
 		}
 
-		foreach ( self::get_default_definitions() as $default_key => $default_definition ) {
-			if ( ! isset( $definitions[ $default_key ] ) ) {
-				$definitions[ $default_key ] = self::normalize_runtime_definition( $default_definition, $default_key );
-			}
-		}
-
 		uksort( $definitions, array( __CLASS__, 'sort_definitions' ) );
 
 		return array(
@@ -575,10 +602,6 @@ class MNVRZ_CTW_Taxonomy_Manager {
 				'mnvrz_ctw_invalid_taxonomy_key',
 				esc_html__( 'Use lowercase letters, numbers, and underscores for the taxonomy key.', MNVRZ_CTW_TEXT_DOMAIN )
 			);
-		}
-
-		if ( 0 !== strpos( $raw_key, 'mnvrz_' ) ) {
-			$raw_key = 'mnvrz_' . $raw_key;
 		}
 
 		if ( strlen( $raw_key ) > 32 ) {
@@ -755,7 +778,7 @@ class MNVRZ_CTW_Taxonomy_Manager {
 	 */
 	private function is_key_close_to_core_taxonomy( $taxonomy_key ) {
 		$core_taxonomies = array( 'category', 'post_tag', 'nav_menu', 'link_category', 'post_format' );
-		$compare_key     = str_replace( 'mnvrz_', '', $taxonomy_key );
+		$compare_key     = $taxonomy_key;
 
 		foreach ( $core_taxonomies as $core_taxonomy ) {
 			if ( false !== strpos( $compare_key, $core_taxonomy ) || levenshtein( $compare_key, $core_taxonomy ) <= 3 ) {
@@ -773,7 +796,6 @@ class MNVRZ_CTW_Taxonomy_Manager {
 	 * @return string
 	 */
 	private static function build_label_from_key( $key ) {
-		$key = str_replace( 'mnvrz_', '', $key );
 		$key = str_replace( '_', ' ', $key );
 
 		return ucwords( $key );

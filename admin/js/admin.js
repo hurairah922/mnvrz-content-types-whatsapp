@@ -237,9 +237,9 @@
 				const checkboxes = document.querySelectorAll('input[name="taxonomy_definition[object_types][]"]');
 				checkboxes.forEach(function (checkbox) {
 					if (presetKey === 'project_type') {
-						checkbox.checked = checkbox.value === 'mnvrz_project';
+						checkbox.checked = checkbox.value === 'projects';
 					} else if (presetKey === 'service_type') {
-						checkbox.checked = checkbox.value === 'mnvrz_service';
+						checkbox.checked = checkbox.value === 'services';
 					} else {
 						checkbox.checked = true;
 					}
