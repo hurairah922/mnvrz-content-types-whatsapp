@@ -46,16 +46,25 @@ class MNVRZ_CTW_Admin {
 	private $whatsapp;
 
 	/**
+	 * Permalink controller.
+	 *
+	 * @var MNVRZ_CTW_Permalinks
+	 */
+	private $permalinks;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param MNVRZ_CTW_CPT_Manager      $cpt_manager CPT manager.
 	 * @param MNVRZ_CTW_Taxonomy_Manager $taxonomy_manager Taxonomy manager.
 	 * @param MNVRZ_CTW_WhatsApp         $whatsapp WhatsApp controller.
+	 * @param MNVRZ_CTW_Permalinks       $permalinks Permalink controller.
 	 */
-	public function __construct( MNVRZ_CTW_CPT_Manager $cpt_manager, MNVRZ_CTW_Taxonomy_Manager $taxonomy_manager, MNVRZ_CTW_WhatsApp $whatsapp ) {
+	public function __construct( MNVRZ_CTW_CPT_Manager $cpt_manager, MNVRZ_CTW_Taxonomy_Manager $taxonomy_manager, MNVRZ_CTW_WhatsApp $whatsapp, MNVRZ_CTW_Permalinks $permalinks ) {
 		$this->cpt_manager      = $cpt_manager;
 		$this->taxonomy_manager = $taxonomy_manager;
 		$this->whatsapp         = $whatsapp;
+		$this->permalinks       = $permalinks;
 
 		add_action( 'admin_menu', array( $this, 'register_menu_page' ) );
 		add_action( 'admin_init', array( $this, 'register_settings' ) );
@@ -517,6 +526,7 @@ class MNVRZ_CTW_Admin {
 			'cpts'        => MNVRZ_CTW_CPT_Manager::get_cpt_definitions(),
 			'taxonomies'  => MNVRZ_CTW_Taxonomy_Manager::get_taxonomy_definitions(),
 			'whatsapp'    => MNVRZ_CTW_WhatsApp::get_settings(),
+			'permalinks'   => MNVRZ_CTW_Permalinks::get_settings(),
 		);
 
 		nocache_headers();
@@ -646,6 +656,10 @@ class MNVRZ_CTW_Admin {
 
 		if ( isset( $payload['whatsapp'] ) && is_array( $payload['whatsapp'] ) ) {
 			update_option( MNVRZ_CTW_WHATSAPP_OPTION, $this->whatsapp->sanitize_settings( $payload['whatsapp'] ) );
+		}
+
+		if ( isset( $payload['permalinks'] ) && is_array( $payload['permalinks'] ) ) {
+			update_option( MNVRZ_CTW_PERMALINK_OPTION, $this->permalinks->sanitize_settings( $payload['permalinks'] ) );
 		}
 
 		if ( $has_rewrite_changes ) {
@@ -810,7 +824,6 @@ class MNVRZ_CTW_Admin {
 			</div>
 
 			<input type="hidden" name="definitions[<?php echo esc_attr( $index ); ?>][existing_key]" value="<?php echo esc_attr( isset( $definition['existing_key'] ) ? $definition['existing_key'] : $definition['key'] ); ?>" />
-			<input type="hidden" name="definitions[<?php echo esc_attr( $index ); ?>][is_default]" value="0" />
 
 			<div class="mnvrz-ctw-grid">
 				<?php $this->render_cpt_text_field( $index, 'singular_label', $definition, $errors, esc_html__( 'Singular name', MNVRZ_CTW_TEXT_DOMAIN ), esc_html__( 'Example: Project, Service, Testimonial.', MNVRZ_CTW_TEXT_DOMAIN ) ); ?>
@@ -1017,7 +1030,6 @@ class MNVRZ_CTW_Admin {
 				<input type="hidden" name="action" value="mnvrz_ctw_save_taxonomy" />
 				<?php wp_nonce_field( 'mnvrz_ctw_save_taxonomy', 'mnvrz_ctw_taxonomy_nonce' ); ?>
 				<input type="hidden" name="taxonomy_definition[existing_key]" value="<?php echo esc_attr( isset( $definition['existing_key'] ) ? $definition['existing_key'] : $definition['key'] ); ?>" />
-				<input type="hidden" name="taxonomy_definition[is_default]" value="0" />
 
 				<div class="mnvrz-ctw-grid">
 					<?php $this->render_taxonomy_text_field( 'key', $definition, $field_errors, esc_html__( 'Taxonomy key', MNVRZ_CTW_TEXT_DOMAIN ), esc_html__( 'Used internally by WordPress. Use lowercase letters, numbers, and underscores only.', MNVRZ_CTW_TEXT_DOMAIN ), $is_existing_custom ); ?>
@@ -1265,7 +1277,7 @@ class MNVRZ_CTW_Admin {
 
 			<div class="mnvrz-ctw-fieldset">
 				<h3><?php esc_html_e( 'Export Settings', MNVRZ_CTW_TEXT_DOMAIN ); ?></h3>
-				<p><?php esc_html_e( 'Download the plugin’s content types, taxonomies, and WhatsApp settings as JSON.', MNVRZ_CTW_TEXT_DOMAIN ); ?></p>
+				<p><?php esc_html_e( 'Download the plugin’s content types, taxonomies, post URL settings, and WhatsApp settings as JSON.', MNVRZ_CTW_TEXT_DOMAIN ); ?></p>
 				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 					<input type="hidden" name="action" value="mnvrz_ctw_export_settings" />
 					<?php wp_nonce_field( 'mnvrz_ctw_export_settings', 'mnvrz_ctw_nonce' ); ?>
@@ -1300,6 +1312,7 @@ class MNVRZ_CTW_Admin {
 						<li><?php echo esc_html( sprintf( __( 'Custom post type definitions found: %d', MNVRZ_CTW_TEXT_DOMAIN ), isset( $pending_import['cpts'] ) && is_array( $pending_import['cpts'] ) ? count( $pending_import['cpts'] ) : 0 ) ); ?></li>
 						<li><?php echo esc_html( sprintf( __( 'Taxonomy definitions found: %d', MNVRZ_CTW_TEXT_DOMAIN ), isset( $pending_import['taxonomies'] ) && is_array( $pending_import['taxonomies'] ) ? count( $pending_import['taxonomies'] ) : 0 ) ); ?></li>
 						<li><?php echo esc_html( isset( $pending_import['whatsapp'] ) && is_array( $pending_import['whatsapp'] ) ? __( 'WhatsApp settings included: yes', MNVRZ_CTW_TEXT_DOMAIN ) : __( 'WhatsApp settings included: no', MNVRZ_CTW_TEXT_DOMAIN ) ); ?></li>
+						<li><?php echo esc_html( isset( $pending_import['permalinks'] ) && is_array( $pending_import['permalinks'] ) ? __( 'Post URL settings included: yes', MNVRZ_CTW_TEXT_DOMAIN ) : __( 'Post URL settings included: no', MNVRZ_CTW_TEXT_DOMAIN ) ); ?></li>
 					</ul>
 					<div class="mnvrz-ctw-table-actions">
 						<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">

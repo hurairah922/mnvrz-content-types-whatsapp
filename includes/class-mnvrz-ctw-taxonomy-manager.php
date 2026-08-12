@@ -58,7 +58,6 @@ class MNVRZ_CTW_Taxonomy_Manager {
 				'rewrite'           => 1,
 				'sort'              => 0,
 				'enabled'           => 1,
-				'is_default'        => 0,
 			),
 			'project_tag'      => array(
 				'key'               => 'project_tag',
@@ -76,7 +75,6 @@ class MNVRZ_CTW_Taxonomy_Manager {
 				'rewrite'           => 1,
 				'sort'              => 0,
 				'enabled'           => 1,
-				'is_default'        => 0,
 			),
 			'service_category' => array(
 				'key'               => 'service_category',
@@ -94,7 +92,6 @@ class MNVRZ_CTW_Taxonomy_Manager {
 				'rewrite'           => 1,
 				'sort'              => 0,
 				'enabled'           => 1,
-				'is_default'        => 0,
 			),
 			'service_tag'      => array(
 				'key'               => 'service_tag',
@@ -112,7 +109,6 @@ class MNVRZ_CTW_Taxonomy_Manager {
 				'rewrite'           => 1,
 				'sort'              => 0,
 				'enabled'           => 1,
-				'is_default'        => 0,
 			),
 		);
 	}
@@ -140,7 +136,6 @@ class MNVRZ_CTW_Taxonomy_Manager {
 			'rewrite'           => 1,
 			'sort'              => 0,
 			'enabled'           => 1,
-			'is_default'        => 0,
 		);
 	}
 
@@ -227,7 +222,7 @@ class MNVRZ_CTW_Taxonomy_Manager {
 		$merged['rewrite']           = ! empty( $merged['rewrite'] ) ? 1 : 0;
 		$merged['sort']              = ! empty( $merged['sort'] ) ? 1 : 0;
 		$merged['enabled']           = ! empty( $merged['enabled'] ) ? 1 : 0;
-		$merged['is_default']        = 0;
+		unset( $merged['is_default'] );
 
 		$object_types = isset( $merged['object_types'] ) && is_array( $merged['object_types'] ) ? $merged['object_types'] : array();
 		$allowed      = MNVRZ_CTW_CPT_Manager::get_managed_post_type_choices();
@@ -383,7 +378,7 @@ class MNVRZ_CTW_Taxonomy_Manager {
 			'rewrite'           => ! empty( $definition['rewrite'] )
 				? array(
 					'slug'       => $definition['slug'],
-					'with_front' => true,
+					'with_front' => false,
 				  )
 				: false,
 		);
@@ -419,7 +414,6 @@ class MNVRZ_CTW_Taxonomy_Manager {
 			'rewrite'            => ! empty( $raw_definition['rewrite'] ) ? 1 : 0,
 			'sort'               => ! empty( $raw_definition['sort'] ) ? 1 : 0,
 			'enabled'            => ! empty( $raw_definition['enabled'] ) ? 1 : 0,
-			'is_default'         => ! empty( $raw_definition['is_default'] ) ? 1 : 0,
 		);
 
 		$existing_key = $display_definition['existing_key'];
@@ -506,7 +500,6 @@ class MNVRZ_CTW_Taxonomy_Manager {
 			'rewrite'           => ! empty( $display_definition['rewrite'] ) ? 1 : 0,
 			'sort'              => ! empty( $display_definition['sort'] ) ? 1 : 0,
 			'enabled'           => ! empty( $display_definition['enabled'] ) ? 1 : 0,
-			'is_default'        => 0,
 		);
 
 		return array(
@@ -537,7 +530,6 @@ class MNVRZ_CTW_Taxonomy_Manager {
 
 			$definition['key']          = $taxonomy_key;
 			$definition['existing_key'] = isset( $current[ $taxonomy_key ] ) ? $taxonomy_key : '';
-			$definition['is_default']   = 0;
 
 			$result = $this->sanitize_taxonomy_definition( $definition, $definitions );
 

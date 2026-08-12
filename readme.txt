@@ -5,7 +5,7 @@ Tags: custom post type, cpt, whatsapp, elementor, floating button
 Requires at least: 6.4
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 1.1.0
+Stable tag: 1.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -17,12 +17,13 @@ MNVRZ Content Types & WhatsApp Button helps site owners manage content structure
 
 Features include:
 
-* Default Projects and Services custom post types.
-* Default Project and Service taxonomies, including category-style and tag-style options.
+* Optional starter Projects and Services custom post types.
+* Optional starter Project and Service taxonomies, including category-style and tag-style options.
 * Admin-managed custom post types with safe validation for keys, icons, and rewrite slugs.
 * Admin-managed taxonomies with presets, CPT assignment controls, and REST-friendly defaults.
 * Elementor-friendly CPT registration with REST support and common editor features enabled.
 * A configurable floating WhatsApp button with design, position, and visibility rules.
+* An optional, configurable URL prefix for standard WordPress posts only; pages and custom post types keep their own URL bases.
 * Tools to flush rewrite rules, reset plugin-owned settings, and export or import plugin settings safely.
 
 == Installation ==
@@ -30,7 +31,7 @@ Features include:
 1. Upload the `mnvrz-content-types-whatsapp` folder to `/wp-content/plugins/`.
 2. Activate the plugin through the Plugins screen in WordPress.
 3. Open `MNVRZ CPT & WhatsApp` in the WordPress admin menu.
-4. Review the default Projects, Services, and their taxonomies, then configure the WhatsApp button if needed.
+4. Configure standard post URLs under Settings > Permalinks, configure the WhatsApp button, then optionally import the starter content types and taxonomies.
 
 == Frequently Asked Questions ==
 
@@ -58,6 +59,13 @@ The plugin flushes rewrite rules only on activation, deactivation, when content 
 4. Settings / Tools tab with rewrite, reset, export, and import actions.
 
 == Changelog ==
+
+= 1.2.0 =
+
+* Added WooCommerce-style post URL choices under Settings > Permalinks, including default, `/blog/`, and custom bases.
+* Prevented custom post types and taxonomies from inheriting the standard post URL prefix.
+* Ensured disabled post bases no longer continue serving posts through stale rewrite or canonical-guessing behavior.
+* Removed obsolete default-definition state and updated starter-content documentation.
 
 = 1.1.0 =
 

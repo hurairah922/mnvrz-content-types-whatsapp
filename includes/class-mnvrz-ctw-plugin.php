@@ -43,6 +43,13 @@ class MNVRZ_CTW_Plugin {
 	private $whatsapp;
 
 	/**
+	 * Standard post permalink controller.
+	 *
+	 * @var MNVRZ_CTW_Permalinks
+	 */
+	private $permalinks;
+
+	/**
 	 * Admin controller.
 	 *
 	 * @var MNVRZ_CTW_Admin|null
@@ -84,9 +91,10 @@ class MNVRZ_CTW_Plugin {
 		$this->cpt_manager = new MNVRZ_CTW_CPT_Manager();
 		$this->taxonomy_manager = new MNVRZ_CTW_Taxonomy_Manager();
 		$this->whatsapp    = new MNVRZ_CTW_WhatsApp();
+		$this->permalinks  = new MNVRZ_CTW_Permalinks();
 
 		if ( is_admin() ) {
-			$this->admin = new MNVRZ_CTW_Admin( $this->cpt_manager, $this->taxonomy_manager, $this->whatsapp );
+			$this->admin = new MNVRZ_CTW_Admin( $this->cpt_manager, $this->taxonomy_manager, $this->whatsapp, $this->permalinks );
 		}
 	}
 }

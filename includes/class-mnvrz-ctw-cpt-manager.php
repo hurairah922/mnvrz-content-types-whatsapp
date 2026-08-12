@@ -124,7 +124,6 @@ class MNVRZ_CTW_CPT_Manager {
 				'menu_icon'      => 'dashicons-portfolio',
 				'menu_position'  => 20,
 				'supports'       => $supports,
-				'is_default'     => 0,
 			),
 			'services' => array(
 				'key'            => 'services',
@@ -138,7 +137,6 @@ class MNVRZ_CTW_CPT_Manager {
 				'menu_icon'      => 'dashicons-admin-tools',
 				'menu_position'  => 21,
 				'supports'       => $supports,
-				'is_default'     => 0,
 			),
 		);
 	}
@@ -162,7 +160,6 @@ class MNVRZ_CTW_CPT_Manager {
 			'menu_icon'      => 'dashicons-admin-post',
 			'menu_position'  => 25,
 			'supports'       => self::get_supported_features(),
-			'is_default'     => 0,
 		);
 	}
 
@@ -266,7 +263,7 @@ class MNVRZ_CTW_CPT_Manager {
 		$merged['enabled']        = ! empty( $merged['enabled'] ) ? 1 : 0;
 		$merged['menu_icon']      = self::sanitize_dashicon_class( $merged['menu_icon'] );
 		$merged['menu_position']  = absint( $merged['menu_position'] );
-		$merged['is_default']     = 0;
+		unset( $merged['is_default'] );
 
 		$supports = isset( $merged['supports'] ) && is_array( $merged['supports'] ) ? $merged['supports'] : array();
 		$supports = self::sanitize_supports( $supports );
@@ -399,7 +396,7 @@ class MNVRZ_CTW_CPT_Manager {
 			'supports'            => $definition['supports'],
 			'rewrite'             => array(
 				'slug'       => $definition['slug'],
-				'with_front' => true,
+				'with_front' => false,
 			),
 			'map_meta_cap'        => true,
 		);
@@ -528,7 +525,6 @@ class MNVRZ_CTW_CPT_Manager {
 				'menu_icon'      => $display_rows[ $index ]['menu_icon'],
 				'menu_position'  => absint( $display_rows[ $index ]['menu_position'] ),
 				'supports'       => $sanitized_supports,
-				'is_default'     => 0,
 			);
 
 			$definitions[ $post_type_key ] = self::normalize_runtime_definition( $definition, $post_type_key );
@@ -563,7 +559,6 @@ class MNVRZ_CTW_CPT_Manager {
 
 			$form_rows[] = array(
 				'existing_key'   => isset( $current[ $key ] ) ? $key : '',
-				'is_default'     => 0,
 				'key'            => $key,
 				'singular_label' => isset( $definition['singular_label'] ) ? $definition['singular_label'] : '',
 				'plural_label'   => isset( $definition['plural_label'] ) ? $definition['plural_label'] : '',
@@ -607,7 +602,6 @@ class MNVRZ_CTW_CPT_Manager {
 	private function build_display_definition( $raw_definition ) {
 		return array(
 			'existing_key'   => isset( $raw_definition['existing_key'] ) ? sanitize_key( wp_unslash( $raw_definition['existing_key'] ) ) : '',
-			'is_default'     => ! empty( $raw_definition['is_default'] ) ? 1 : 0,
 			'key'            => isset( $raw_definition['key'] ) ? sanitize_key( str_replace( '-', '_', strtolower( (string) wp_unslash( $raw_definition['key'] ) ) ) ) : '',
 			'singular_label' => isset( $raw_definition['singular_label'] ) ? sanitize_text_field( wp_unslash( $raw_definition['singular_label'] ) ) : '',
 			'plural_label'   => isset( $raw_definition['plural_label'] ) ? sanitize_text_field( wp_unslash( $raw_definition['plural_label'] ) ) : '',

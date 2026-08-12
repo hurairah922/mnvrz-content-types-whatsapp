@@ -27,6 +27,10 @@ class MNVRZ_CTW_Activator {
 			update_option( MNVRZ_CTW_WHATSAPP_OPTION, MNVRZ_CTW_WhatsApp::get_default_settings() );
 		}
 
+		if ( false === get_option( MNVRZ_CTW_PERMALINK_OPTION, false ) ) {
+			update_option( MNVRZ_CTW_PERMALINK_OPTION, MNVRZ_CTW_Permalinks::get_default_settings() );
+		}
+
 		$cpt_manager->register_post_types();
 		$taxonomy_manager->register_taxonomies();
 		flush_rewrite_rules( false );
