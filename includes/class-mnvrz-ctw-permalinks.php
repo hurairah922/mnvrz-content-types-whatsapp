@@ -19,12 +19,10 @@ class MNVRZ_CTW_Permalinks {
 	 */
 	public function __construct() {
 		add_action( 'init', array( $this, 'maybe_initialize_settings' ), 1 );
-		add_filter( 'pre_post_link', array( $this, 'prefix_post_permalink_structure' ), 10, 3 );
-		add_filter( 'post_rewrite_rules', array( $this, 'prefix_post_rewrite_rules' ) );
 		add_filter( 'register_post_type_args', array( $this, 'remove_front_from_other_post_types' ), 10, 2 );
 		add_filter( 'register_taxonomy_args', array( $this, 'remove_front_from_taxonomies' ), 10, 3 );
-		add_action( 'template_redirect', array( $this, 'reject_disabled_prefix_request' ), 0 );
-		add_filter( 'do_redirect_guess_404_permalink', array( $this, 'disable_guessing_for_old_prefix' ) );
+		add_action( 'template_redirect', array( $this, 'reject_wrong_base_request' ), 0 );
+		add_filter( 'do_redirect_guess_404_permalink', array( $this, 'disable_guessing_for_wrong_base' ) );
 		add_action( 'admin_init', array( $this, 'register_permalink_fields' ) );
 		add_action( 'admin_init', array( $this, 'save_permalink_fields' ), 20 );
 		add_action( 'admin_head-options-permalink.php', array( $this, 'render_permalink_styles' ) );
@@ -37,12 +35,33 @@ class MNVRZ_CTW_Permalinks {
 	 * @return void
 	 */
 	public function maybe_initialize_settings() {
-		if ( false !== get_option( MNVRZ_CTW_PERMALINK_OPTION, false ) ) {
+		if ( false === get_option( MNVRZ_CTW_PERMALINK_OPTION, false ) ) {
+			add_option( MNVRZ_CTW_PERMALINK_OPTION, self::get_default_settings(), '', false );
+		}
+
+		if ( get_option( MNVRZ_CTW_NATIVE_PERMALINK_MIGRATION_OPTION, false ) ) {
 			return;
 		}
 
-		add_option( MNVRZ_CTW_PERMALINK_OPTION, self::get_default_settings(), '', false );
-		MNVRZ_CTW_CPT_Manager::mark_rewrite_flush_required();
+		$current_structure = (string) get_option( 'permalink_structure', '' );
+
+		if ( '' !== $current_structure ) {
+			$desired_structure = $this->build_post_permalink_structure( self::get_settings() );
+
+			if ( $current_structure !== $desired_structure ) {
+				global $wp_rewrite;
+
+				if ( $wp_rewrite instanceof WP_Rewrite ) {
+					$wp_rewrite->set_permalink_structure( $desired_structure );
+				} else {
+					update_option( 'permalink_structure', $desired_structure );
+				}
+
+				MNVRZ_CTW_CPT_Manager::mark_rewrite_flush_required();
+			}
+		}
+
+		add_option( MNVRZ_CTW_NATIVE_PERMALINK_MIGRATION_OPTION, 1, '', false );
 	}
 
 	/**
@@ -237,13 +256,28 @@ class MNVRZ_CTW_Permalinks {
 			$settings['enabled'] = '0';
 		}
 
-		if ( $current === $settings ) {
-			return;
+		if ( $current !== $settings ) {
+			update_option( MNVRZ_CTW_PERMALINK_OPTION, $settings );
+			MNVRZ_CTW_CPT_Manager::mark_rewrite_flush_required();
 		}
 
-		update_option( MNVRZ_CTW_PERMALINK_OPTION, $settings );
-		MNVRZ_CTW_CPT_Manager::mark_rewrite_flush_required();
+		$_POST['selection']           = 'custom';
+		$_POST['permalink_structure'] = $this->build_post_permalink_structure( $settings );
 		add_action( 'shutdown', array( $this, 'flush_rules_after_permalink_save' ) );
+	}
+
+	/**
+	 * Builds the native WordPress permalink structure for the selected mode.
+	 *
+	 * @param array<string, string> $settings Saved settings.
+	 * @return string
+	 */
+	private function build_post_permalink_structure( $settings ) {
+		if ( '1' !== $settings['enabled'] ) {
+			return '/%postname%/';
+		}
+
+		return '/' . trim( $settings['base'], '/' ) . '/%postname%/';
 	}
 
 	/**
@@ -254,56 +288,6 @@ class MNVRZ_CTW_Permalinks {
 	public function flush_rules_after_permalink_save() {
 		flush_rewrite_rules( false );
 		delete_option( MNVRZ_CTW_REWRITE_FLAG_OPTION );
-	}
-
-	/**
-	 * Prefixes the permalink structure used to generate standard post links.
-	 *
-	 * @param string  $permalink Current post permalink structure.
-	 * @param WP_Post $post Post object.
-	 * @param bool    $leavename Whether to preserve the post-name token.
-	 * @return string
-	 */
-	public function prefix_post_permalink_structure( $permalink, $post, $leavename ) {
-		unset( $leavename );
-
-		if ( ! $this->is_enabled() || ! $post instanceof WP_Post || 'post' !== $post->post_type ) {
-			return $permalink;
-		}
-
-		$base = self::get_settings()['base'];
-
-		if ( preg_match( '#^/' . preg_quote( $base, '#' ) . '(?:/|$)#', $permalink ) ) {
-			return $permalink;
-		}
-
-		return '/' . $base . '/' . ltrim( $permalink, '/' );
-	}
-
-	/**
-	 * Moves standard post rewrite rules below the configured prefix.
-	 *
-	 * @param array<string, string> $rules Standard post rewrite rules.
-	 * @return array<string, string>
-	 */
-	public function prefix_post_rewrite_rules( $rules ) {
-		if ( ! $this->is_enabled() || ! is_array( $rules ) ) {
-			return $rules;
-		}
-
-		$base      = self::get_settings()['base'];
-		$prefixed  = array();
-		$structure = ltrim( (string) get_option( 'permalink_structure', '' ), '/' );
-
-		if ( 0 === strpos( $structure, $base . '/' ) ) {
-			return $rules;
-		}
-
-		foreach ( $rules as $pattern => $query ) {
-			$prefixed[ $base . '/' . ltrim( $pattern, '^/' ) ] = $query;
-		}
-
-		return $prefixed;
 	}
 
 	/**
@@ -346,14 +330,14 @@ class MNVRZ_CTW_Permalinks {
 	}
 
 	/**
-	 * Prevents a disabled prefix from continuing to serve a standard post.
+	 * Prevents standard posts from serving through the wrong URL base.
 	 *
 	 * This also protects against stale rewrite caches and canonical URL guessing.
 	 *
 	 * @return void
 	 */
-	public function reject_disabled_prefix_request() {
-		if ( '1' === self::get_settings()['enabled'] || ! $this->request_uses_saved_base() || ! is_singular( 'post' ) ) {
+	public function reject_wrong_base_request() {
+		if ( ! is_singular( 'post' ) || ! $this->request_uses_wrong_base() ) {
 			return;
 		}
 
@@ -368,17 +352,48 @@ class MNVRZ_CTW_Permalinks {
 	}
 
 	/**
-	 * Disables WordPress's post-slug guessing for a disabled prefix URL.
+	 * Disables WordPress's post-slug guessing for a URL with the wrong base.
 	 *
 	 * @param bool $do_redirect Whether WordPress should guess a redirect.
 	 * @return bool
 	 */
-	public function disable_guessing_for_old_prefix( $do_redirect ) {
-		if ( '1' !== self::get_settings()['enabled'] && $this->request_uses_saved_base() ) {
+	public function disable_guessing_for_wrong_base( $do_redirect ) {
+		if ( $this->request_uses_wrong_base() ) {
 			return false;
 		}
 
 		return $do_redirect;
+	}
+
+	/**
+	 * Returns whether the request conflicts with the selected base mode.
+	 *
+	 * @return bool
+	 */
+	private function request_uses_wrong_base() {
+		$settings  = self::get_settings();
+		$uses_base = $this->request_uses_saved_base();
+
+		if ( ! $this->is_pretty_path_request() ) {
+			return false;
+		}
+
+		return '1' === $settings['enabled'] ? ! $uses_base : $uses_base;
+	}
+
+	/**
+	 * Returns whether this is a public pretty-path request rather than ?p=123.
+	 *
+	 * @return bool
+	 */
+	private function is_pretty_path_request() {
+		if ( empty( $_SERVER['REQUEST_URI'] ) ) {
+			return false;
+		}
+
+		$request_path = wp_parse_url( wp_unslash( $_SERVER['REQUEST_URI'] ), PHP_URL_PATH );
+
+		return is_string( $request_path ) && '' !== trim( $request_path, '/' );
 	}
 
 	/**

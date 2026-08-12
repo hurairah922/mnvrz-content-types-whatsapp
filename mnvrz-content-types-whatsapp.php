@@ -1,11 +1,10 @@
 <?php
 /**
  * Plugin Name: MNVRZ Content Types & WhatsApp Button
- * Plugin URI: https://github.com/abuhurarrah
  * Description: Manages custom post types, taxonomies, standard post URL prefixes, and a configurable WhatsApp floating chat button.
  * Version: 1.2.0
- * Author: Abu Hurarrah
- * Author URI: https://abuhurarrah.com
+ * Author: Maneuvrez
+ * Author URI: https://www.maneuvrez.com
  * Text Domain: mnvrz-content-types-whatsapp
  * Domain Path: /languages
  * Requires at least: 6.4
@@ -30,6 +29,7 @@ define( 'MNVRZ_CTW_CPT_OPTION', 'mnvrz_ctw_cpt_definitions' );
 define( 'MNVRZ_CTW_TAXONOMY_OPTION', 'mnvrz_ctw_taxonomy_definitions' );
 define( 'MNVRZ_CTW_WHATSAPP_OPTION', 'mnvrz_ctw_whatsapp_settings' );
 define( 'MNVRZ_CTW_PERMALINK_OPTION', 'mnvrz_ctw_permalink_settings' );
+define( 'MNVRZ_CTW_NATIVE_PERMALINK_MIGRATION_OPTION', 'mnvrz_ctw_native_permalink_migrated' );
 define( 'MNVRZ_CTW_REWRITE_FLAG_OPTION', 'mnvrz_ctw_rewrite_flush_required' );
 define( 'MNVRZ_CTW_ADMIN_NOTICE_OPTION', 'mnvrz_ctw_admin_notice' );
 define( 'MNVRZ_CTW_FORM_STATE_OPTION', 'mnvrz_ctw_form_state' );

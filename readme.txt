@@ -1,6 +1,5 @@
 === MNVRZ Content Types & WhatsApp Button ===
-Contributors: abuhurarrah
-Donate link: https://abuhurarrah.com
+Contributors: hurairah922
 Tags: custom post type, cpt, whatsapp, elementor, floating button
 Requires at least: 6.4
 Tested up to: 6.8
@@ -14,6 +13,8 @@ Manage Elementor-friendly custom post types, taxonomies, and a configurable What
 == Description ==
 
 MNVRZ Content Types & WhatsApp Button helps site owners manage content structure and a WhatsApp call-to-action without adding custom database tables or a heavy app-like admin experience.
+
+Developed by [Maneuvrez](https://www.maneuvrez.com/), with contributions from [Abu Hurarrah](https://profiles.wordpress.org/hurairah922/). You can also find the contributor at [abuhurarrah.com](https://abuhurarrah.com/).
 
 Features include:
 
@@ -62,7 +63,9 @@ The plugin flushes rewrite rules only on activation, deactivation, when content 
 
 = 1.2.0 =
 
+* Updated public plugin author branding to Maneuvrez and linked contributor credit to Abu Hurarrah's WordPress.org profile and website.
 * Added WooCommerce-style post URL choices under Settings > Permalinks, including default, `/blog/`, and custom bases.
+* Applied post base choices through WordPress's native permalink structure so saved and generated routes stay synchronized.
 * Prevented custom post types and taxonomies from inheriting the standard post URL prefix.
 * Ensured disabled post bases no longer continue serving posts through stale rewrite or canonical-guessing behavior.
 * Removed obsolete default-definition state and updated starter-content documentation.
